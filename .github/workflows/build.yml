@@ -10,8 +10,55 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Generate project files
-        run: bash create_project.sh
+      - name: Generate and patch project files
+        run: |
+          bash create_project.sh
+          grep -q "lifecycle-runtime-ktx" app/build.gradle.kts || sed -i 's/dependencies {/dependencies {\n    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")/' app/build.gradle.kts
+          cat <<'KOTLIN_EOF' > app/src/main/java/com/psxautofarm/app/model/DetectionModels.kt
+          package com.psxautofarm.app.model
+
+          import android.graphics.RectF
+
+          data class HsvProfile(
+              val name: String,
+              val hue: Float,
+              val saturation: Float,
+              val value: Float,
+              val hueTolerance: Float = 18f,
+              val satTolerance: Float = 0.28f,
+              val valTolerance: Float = 0.32f
+          )
+
+          data class DetectorConfig(
+              val profile: HsvProfile,
+              val excludeRobloxHud: Boolean = true,
+              val minClusterCells: Int = 5,
+              val maxClusterFraction: Float = 0.30f
+          )
+
+          data class DetectedChest(
+              val boundingBox: RectF,
+              val centerX: Float,
+              val centerY: Float,
+              val cellCount: Int,
+              val score: Float
+          )
+
+          enum class FarmState {
+              IDLE,
+              SCANNING,
+              MONITORING_DESTRUCTION,
+              ROTATING_CAMERA
+          }
+
+          data class FarmOverlaySnapshot(
+              val state: FarmState,
+              val statusText: String,
+              val activeTarget: DetectedChest?,
+              val nextTarget: DetectedChest?,
+              val destroyedCount: Int
+          )
+          KOTLIN_EOF
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
